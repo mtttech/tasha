@@ -10,12 +10,12 @@ import (
 )
 
 var (
-	characterBackgrounds  = load_backgrounds()
-	characterClasses      = load_classes()
-	characterFeats        = load_feats()
-	characterMulticlasses = load_multiclasses()
-	characterSkills       = load_skills()
-	characterSpecies      = load_species()
+	d20Backgrounds  = load_backgrounds()
+	d20Classes      = load_classes()
+	d20Feats        = load_feats()
+	d20Multiclasses = load_multiclasses()
+	d20Skills       = load_skills()
+	d20Species      = load_species()
 )
 
 type Background struct {

@@ -14,7 +14,7 @@ import (
 Checks if character can multiclass to the class c with the ability scores s.
 */
 func can_multiclass_to_class(c string, s map[string]abilities.AbilityScore) bool {
-	abilities := characterMulticlasses[c].Ability
+	abilities := d20Multiclasses[c].Ability
 	switch c {
 	case "Fighter":
 		if s["Strength"].Score >= 13 || s["Dexterity"].Score >= 13 {
@@ -38,7 +38,7 @@ Returns multiclass options by met ability score requirements s.
 */
 func GetValidMulticlassOptions(s map[string]abilities.AbilityScore) []string {
 	valid_class_options := []string{}
-	classes := slices.Collect(maps.Keys(characterMulticlasses))
+	classes := slices.Collect(maps.Keys(d20Multiclasses))
 	slices.Sort(classes)
 	for _, new_class := range classes {
 		if can_multiclass_to_class(new_class, s) {

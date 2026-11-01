@@ -12,14 +12,14 @@ import (
 Returns a slice of armor proficiencies by class.
 */
 func GetArmorsByClass(c string) []string {
-	return characterClasses[c].Armors
+	return d20Classes[c].Armors
 }
 
 /*
 Returns a slice of DnD classes.
 */
 func GetD20Classes() []string {
-	classes := slices.Collect(maps.Keys(characterClasses))
+	classes := slices.Collect(maps.Keys(d20Classes))
 	slices.Sort(classes)
 	return classes
 }
@@ -29,7 +29,7 @@ Returns a slice of class features by class c and level l.
 */
 func GetFeaturesByClass(c string, l int) []string {
 	class_features := []string{}
-	for level, features := range characterClasses[c].Features {
+	for level, features := range d20Classes[c].Features {
 		if l >= level {
 			class_features = append(class_features, features...)
 		}
@@ -42,7 +42,7 @@ func GetFeaturesByClass(c string, l int) []string {
 Returns hit die by class c.
 */
 func GetHitDieByClass(c string) int {
-	return characterClasses[c].HitDie
+	return d20Classes[c].HitDie
 }
 
 /*
@@ -60,7 +60,7 @@ func GetLevelSlices(m int) []int {
 Returns a slice of saving throws by class c.
 */
 func GetSavingThrowsByClass(c string) []string {
-	return characterClasses[c].Subclasses
+	return d20Classes[c].Subclasses
 }
 
 /*
@@ -89,14 +89,14 @@ func GetSkillPointsByClass(c string, p bool) int {
 Returns a slice of subclasses by class c.
 */
 func GetSubclassesByClass(c string) []string {
-	return characterClasses[c].Subclasses
+	return d20Classes[c].Subclasses
 }
 
 /*
 Returns a slice of tool proficiencies by class c.
 */
 func GetToolsByClass(c string) []string {
-	return characterClasses[c].Tools
+	return d20Classes[c].Tools
 }
 
 /*
@@ -114,5 +114,5 @@ func GetTotalLevel(c map[string]Class) int {
 Returns a slice of weapon proficiencies by class c.
 */
 func GetWeaponsByClass(c string) []string {
-	return characterClasses[c].Weapons
+	return d20Classes[c].Weapons
 }

@@ -19,7 +19,7 @@ type AbilityScoreRequirements struct {
 Returns true if the class feature f is found in the slice of class features k.
 */
 func has_feature(f string, k []string) bool {
-	for _, feature := range characterFeats[f].Features {
+	for _, feature := range d20Feats[f].Features {
 		if slices.Contains(k, feature) {
 			return true
 		}
@@ -32,7 +32,7 @@ Returns a map of ability requirements by feat f.
 */
 func GetAbilityScoreRequirementsByFeat(f string) map[string]int {
 	requirements := make(map[string]int)
-	required_abilities := characterFeats[f].Ability
+	required_abilities := d20Feats[f].Ability
 	if len(required_abilities) > 0 {
 		for _, values := range required_abilities {
 			requirements[values.Ability] = values.Score
@@ -59,7 +59,7 @@ Returns a slice of feats by level l, checking ability scores s, feats f and clas
 */
 func GetD20Feats(l int, s map[string]abilities.AbilityScore, f []string, c []string) []string {
 	feats := []string{}
-	for _, feat := range slices.Collect(maps.Keys(characterFeats)) {
+	for _, feat := range slices.Collect(maps.Keys(d20Feats)) {
 		// Ignore the Ability Score Improvement feat or already possesses the feat
 		if feat != "Ability Score Improvement" && slices.Contains(f, feat) {
 			continue
@@ -101,7 +101,7 @@ func GetD20Feats(l int, s map[string]abilities.AbilityScore, f []string, c []str
 			continue
 		}
 		// Check character level requirements
-		if l < characterFeats[feat].Level {
+		if l < d20Feats[feat].Level {
 			continue
 		}
 		feats = append(feats, feat)

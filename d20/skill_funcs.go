@@ -10,8 +10,8 @@ Returns skills by class c.
 */
 func GetSkillsByClass(c string) []string {
 	classSkills := []string{}
-	for skill := range characterSkills {
-		if slices.Contains(characterSkills[skill].Classes, c) {
+	for skill := range d20Skills {
+		if slices.Contains(d20Skills[skill].Classes, c) {
 			classSkills = append(classSkills, skill)
 		}
 	}
