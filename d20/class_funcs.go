@@ -9,6 +9,13 @@ import (
 )
 
 /*
+Returns a int with the calculated proficiency bonus.
+*/
+func CalculateProficiencyBonus(l int) int {
+	return 2 + (l-1)/4
+}
+
+/*
 Returns a slice of armor proficiencies by class.
 */
 func GetArmorsByClass(c string) []string {
