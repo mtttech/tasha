@@ -81,13 +81,13 @@ var cmdCreate = &cobra.Command{
 		if ConfirmMenu("Export this character") {
 			charSheet := strings.ReplaceAll(assignedName, " ", "_")
 			charSheet = fmt.Sprintf("%s.json", strings.ToLower(charSheet))
-			fPointer, err := os.Create(charSheet)
+			fp, err := os.Create(charSheet)
 			if err != nil {
 				log.Fatalf("Failed to create character: %v", err)
 			}
-			defer fPointer.Close()
+			defer fp.Close()
 
-			encoder := json.NewEncoder(fPointer)
+			encoder := json.NewEncoder(fp)
 			encoder.SetIndent("", "	")
 			if err := encoder.Encode(pc); err != nil {
 				log.Fatalf("Failed to encode JSON data: %v", err)
