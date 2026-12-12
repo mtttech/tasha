@@ -71,12 +71,12 @@ func AssignASIAbilityScoreBonus(s map[string]abilities.AbilityScore) map[string]
 	}
 	asiBonus := Menu("Choose your bonus", []string{"2", "1"})
 	bonusValue, _ := strconv.Atoi(asiBonus.(string))
-	if bonusValue == 2 {
+	if bonusValue == 2 { // Adds +2 to one specified score.
 		ability := Menu(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions).(string)
 		newScore := s[ability].Score + bonusValue
 		abilities.UpdateAbilityScore(s, ability, newScore)
 		fmt.Printf("A +%d bonus was applied to your %s ability score.\n", bonusValue, ability)
-	} else {
+	} else { // Adds +1 to two specified scores.
 		for i := 1; i <= 2; i++ {
 			ability := Menu(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions).(string)
 			abilityOptions = OmitNeedleFromHaystack(abilityOptions, ability)
@@ -240,11 +240,11 @@ func AssignToolProficiencies(c string, t []string, p bool) []string {
 }
 
 /*
-Confirm menu wrapper.
+Confirm menu wrapper displaying message s.
 */
-func ConfirmMenu(l string) bool {
+func ConfirmMenu(s string) bool {
 	prompt := promptui.Select{
-		Label: l,
+		Label: s,
 		Items: []string{"Yes", "No"},
 	}
 	_, selection, _ := prompt.Run()
@@ -257,11 +257,11 @@ func ConfirmMenu(l string) bool {
 }
 
 /*
-Select wrapper function which accepts slices of strings or intergers.
+Select wrapper displaying message s, accepts slices of strings or intergers for o.
 */
-func Menu[T comparable](l string, o []T) any {
+func Menu[T comparable](s string, o []T) any {
 	prompt := promptui.Select{
-		Label: l,
+		Label: s,
 		Items: o,
 	}
 	_, selection, _ := prompt.Run()
