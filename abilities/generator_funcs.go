@@ -1,5 +1,5 @@
 /*
-Copyright © 2025 Marcus Taylor <mtaylor9754@hotmail.com>
+Copyright © 2025 Marcus Taylor <mtaylor3121@gmail.com>
 */
 package abilities
 
