@@ -10,10 +10,12 @@ Below is a list of incorporated rulebooks (more may be added as they become avai
 
 ## Usage
 
-Below are details on the basic usage of tasha.
+Below are details on the program's basic usage.
 
-Create a new character using the following command. Once the function has been complete, the user will be prompted to save the character. Note that your saved character's will be saved under the <CHARACTER_NAME> in all lower case values with .json appended at the end. Spaces will be replaced with "_".
+Create a new character using the following command. 
 
 ```
 ./tasha create <CHARACTER_NAME>
 ```
+
+Once the function has been complete, the user will be prompted to save the character. Note that your saved character's will be saved under the <CHARACTER_NAME> in all lower case values with .json file extension appended to the end. Spaces will be replaced with "_".
