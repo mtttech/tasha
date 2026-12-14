@@ -405,7 +405,7 @@
     "hit_die": 6,
     "saving_throws": ["Intelligence", "Wisdom"],
     "subclasses": [
-      "Abjuration Illusionist",
+      "Abjuration",
       "Diviner",
       "Evoker",
       "Illusionist"
