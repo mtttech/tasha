@@ -320,7 +320,10 @@
     "weapons": [
       "Simple",
       "Hand Crossbow",
-      "Mastial weapons with Finesse or Light properties"
+      "Rapier",
+      "Scimitar",
+      "Shortsword",
+      "Whip"
     ]
   },
   {
