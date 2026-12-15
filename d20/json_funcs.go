@@ -74,6 +74,9 @@ type Species struct {
 	Traits []string `json:"traits"`
 }
 
+/*
+Returns a map of d20 backgrounds.
+*/
 func load_backgrounds() map[string]Background {
 	byteValue, err := os.ReadFile("json/backgrounds.json")
 	if err != nil {
@@ -94,6 +97,9 @@ func load_backgrounds() map[string]Background {
 	return b
 }
 
+/*
+Returns a map of d20 classes.
+*/
 func load_classes() map[string]Classes {
 	byteValue, err := os.ReadFile("json/classes.json")
 	if err != nil {
@@ -114,6 +120,9 @@ func load_classes() map[string]Classes {
 	return c
 }
 
+/*
+Returns a map of d20 feats.
+*/
 func load_feats() map[string]Feat {
 	byteValue, err := os.ReadFile("json/feats.json")
 	if err != nil {
@@ -134,6 +143,9 @@ func load_feats() map[string]Feat {
 	return f
 }
 
+/*
+Returns a map of d20 multiclassed classes.
+*/
 func load_multiclasses() map[string]Multiclass {
 	byteValue, err := os.ReadFile("json/multiclasses.json")
 	if err != nil {
@@ -154,6 +166,9 @@ func load_multiclasses() map[string]Multiclass {
 	return m
 }
 
+/*
+Returns a map of d20 skills.
+*/
 func load_skills() map[string]Skills {
 	byteValue, err := os.ReadFile("json/skills.json")
 	if err != nil {
@@ -174,6 +189,9 @@ func load_skills() map[string]Skills {
 	return s
 }
 
+/*
+Returns a map of d20 species.
+*/
 func load_species() map[string]Species {
 	byteValue, err := os.ReadFile("json/species.json")
 	if err != nil {
