@@ -390,9 +390,9 @@
     "name": "Wizard",
     "armors": [],
     "features": {
-      "1": ["Arcane Recovery", "Spellcasting"],
-      "2": ["Scholar", "Wizard Subclass"],
-      "3": ["Wizard Subclass Feature"],
+      "1": ["Arcane Recovery", "Ritual Adept", "Spellcasting"],
+      "2": ["Scholar"],
+      "3": ["Wizard Subclass"],
       "4": ["Ability Score Improvement"],
       "5": ["Memorize Spell"],
       "8": ["Ability Score Improvement"],
