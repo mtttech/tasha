@@ -41,32 +41,19 @@ var cmdCreate = &cobra.Command{
 	Short: "Create a new character",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		// Collect character data
-		assignedName := strings.TrimSpace(args[0])
-		// Assign your species
-		assignedSpecies := Menu("Select your species", d20.GetD20Species()).(string)
-		assignedSize := d20.GetSizeBySpecies(assignedSpecies)
-		assignedSpeed := d20.GetSpeedBySpecies(assignedSpecies)
-		assignedTraits := d20.GetTraitsBySpecies(assignedSpecies)
-		// Assign your gender
-		assignedGender := Menu("Select your gender", []string{"Female", "Male"}).(string)
-		// Assign your background
-		assignedBackground := Menu("Select your background", d20.GetD20Backgrounds()).(string)
-		assignedFeats := d20.GetFeatByBackground(assignedBackground)
-		// Assign your ability scores
-		assignedAbilityScores := AssignAbilityScores(assignedBackground)
-		// Assign your class, features, proficiencies, and skills
-		assignedClass, assignedFeatures, assignedArmors, assignedTools, assignedWeapons, assignedSkills := AssignCharacterClass(assignedBackground, assignedAbilityScores)
-
 		var pc PC
-		pc.Name = assignedName
-		pc.Species = assignedSpecies
-		pc.Size = assignedSize
-		pc.Speed = assignedSpeed
-		pc.Traits = assignedTraits
-		pc.Gender = assignedGender
-		pc.Background = assignedBackground
-		pc.AbilityScores = assignedAbilityScores
+		pc.Name = strings.TrimSpace(args[0])
+		pc.Species = Menu("Select your species", d20.GetD20Species()).(string)
+		pc.Size = d20.GetSizeBySpecies(pc.Species)
+		pc.Speed = d20.GetSpeedBySpecies(pc.Species)
+		pc.Traits = d20.GetTraitsBySpecies(pc.Species)
+		pc.Gender = Menu("Select your gender", []string{"Female", "Male"}).(string)
+		pc.Background = Menu("Select your background", d20.GetD20Backgrounds()).(string)
+		pc.AbilityScores = AssignAbilityScores(pc.Background)
+
+		// Assign your class, features, proficiencies, and skills
+		assignedClass, assignedFeatures, assignedArmors, assignedTools, assignedWeapons, assignedSkills := AssignCharacterClass(pc.Background, pc.AbilityScores)
+
 		pc.Class = assignedClass
 		pc.Level = d20.GetTotalLevel(assignedClass)
 		pc.ProficiencyBonus = d20.CalculateProficiencyBonus(pc.Level)
@@ -75,11 +62,11 @@ var cmdCreate = &cobra.Command{
 		pc.Tools = assignedTools
 		pc.Weapons = assignedWeapons
 		pc.Skills = assignedSkills
-		pc.Feats = assignedFeats
+		pc.Feats = d20.GetFeatByBackground(pc.Background)
 
 		// Confirmation to export character data to a .json file
 		if ConfirmMenu("Export this character") {
-			charSheet := strings.ReplaceAll(assignedName, " ", "_")
+			charSheet := strings.ReplaceAll(pc.Name, " ", "_")
 			charSheet = fmt.Sprintf("%s.json", strings.ToLower(charSheet))
 			fp, err := os.Create(charSheet)
 			if err != nil {
