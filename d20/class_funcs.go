@@ -12,7 +12,7 @@ import (
 Returns a int with the calculated proficiency bonus.
 */
 func CalculateProficiencyBonus(l int) int {
-	return 2 + (l-1)/4
+	return (l-1)/4 + 2
 }
 
 /*
@@ -107,7 +107,7 @@ func GetToolsByClass(c string) []string {
 }
 
 /*
-Returns a slice of tool proficiencies by class c.
+Returns the total level of all character classes c.
 */
 func GetTotalLevel(c map[string]Class) int {
 	totalLevel := 0
