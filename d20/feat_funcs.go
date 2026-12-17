@@ -60,37 +60,48 @@ Returns a slice of feats by level l, checking ability scores s, feats f and clas
 func GetD20Feats(l int, s map[string]abilities.AbilityScore, f []string, c []string) []string {
 	feats := []string{}
 	for _, feat := range slices.Collect(maps.Keys(d20Feats)) {
-		// Ignore the Ability Score Improvement feat or already possesses the feat
+		/*
+			 Ignore if:
+			 	The feat is NOT 'Ability Score Improvement'
+			 		AND
+				The character already know this feat
+		*/
 		if feat != "Ability Score Improvement" && slices.Contains(f, feat) {
 			continue
 		}
 		// Check ability score requirements
-		ability_requirements := GetAbilityScoreRequirementsByFeat(feat)
-		if len(ability_requirements) != 0 {
+		score := GetAbilityScoreRequirementsByFeat(feat)
+		if len(score) != 0 {
 			switch feat {
+			// Strength or Dexterity requirement fails
 			case "Athlete", "Charger", "Dual Wielder", "Grappler", "Polearm Master", "Sentinel":
-				if s["Dexterity"].Score < ability_requirements["Dexterity"] && s["Strength"].Score < ability_requirements["Strength"] {
+				if s["Dexterity"].Score < score["Dexterity"] && s["Strength"].Score < score["Strength"] {
 					continue
 				}
+			// Wisdom or Charisma requirement fails
 			case "Inspiring Leader":
-				if s["Charisma"].Score < ability_requirements["Charisma"] && s["Wisdom"].Score < ability_requirements["Wisdom"] {
+				if s["Charisma"].Score < score["Charisma"] && s["Wisdom"].Score < score["Wisdom"] {
 					continue
 				}
+			// Intelligence or Wisdom requirement fails
 			case "Observant":
-				if s["Intelligence"].Score < ability_requirements["Intelligence"] && s["Wisdom"].Score < ability_requirements["Wisdom"] {
+				if s["Intelligence"].Score < score["Intelligence"] && s["Wisdom"].Score < score["Wisdom"] {
 					continue
 				}
+			// Intelligence, Wisdom, or Charisma requirement fails
 			case "Ritual Caster":
-				if s["Charisma"].Score < ability_requirements["Charisma"] && s["Intelligence"].Score < ability_requirements["Intelligence"] && s["Wisdom"].Score < ability_requirements["Wisdom"] {
+				if s["Charisma"].Score < score["Charisma"] && s["Intelligence"].Score < score["Intelligence"] && s["Wisdom"].Score < score["Wisdom"] {
 					continue
 				}
+			// Dexterity or Constitution requirement fails
 			case "Speedy":
-				if s["Dexterity"].Score < ability_requirements["Dexterity"] && s["Constitution"].Score < ability_requirements["Constitution"] {
+				if s["Constitution"].Score < score["Constitution"] && s["Dexterity"].Score < score["Dexterity"] {
 					continue
 				}
+			// Miscellaneous ability requirement that fails
 			default:
-				for _, ability := range slices.Collect(maps.Keys(ability_requirements)) {
-					if s[ability].Score < ability_requirements[ability] {
+				for _, ability := range slices.Collect(maps.Keys(score)) {
+					if s[ability].Score < score[ability] {
 						continue
 					}
 				}
