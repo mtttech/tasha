@@ -4,6 +4,7 @@ Copyright © 2025 Marcus Taylor <mtaylor3121@gmail.com>
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/fang/v2"
 	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
 
@@ -97,7 +99,7 @@ func init() {
 }
 
 /*
-Assign ability scores applying ability score bonuses by background b.
+Generates, assigns ability scores, and applies bonuses by background b.
 */
 func AssignAbilityScores(b string) map[string]abilities.AbilityScore {
 	abilityOptions := []string{
@@ -139,9 +141,9 @@ func AssignAbilityScores(b string) map[string]abilities.AbilityScore {
 }
 
 /*
-Assign character's ability score bonuses.
+Assign character's ability score improvement bonuses.
 */
-func AssignASIAbilityScoreBonus(s map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
+func assign_asi_bonus(s map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
 	abilityOptions := []string{
 		"Strength",
 		"Dexterity",
@@ -180,7 +182,7 @@ func AssignASIBonus(f []string, s map[string]abilities.AbilityScore) map[string]
 			fmt.Println("Add additional feat.")
 		case "Upgrade Ability":
 			fmt.Println("Upgrade ability score.")
-			s = AssignASIAbilityScoreBonus(s)
+			s = assign_asi_bonus(s)
 		}
 	}
 	return s
@@ -321,7 +323,7 @@ func AssignToolProficiencies(c string, t []string, p bool) []string {
 }
 
 /*
-Confirm menu wrapper displaying message s.
+Confirmation select menu wrapper displaying message s.
 */
 func ConfirmationMenu(s string) bool {
 	prompt := promptui.Select{
@@ -338,7 +340,7 @@ func ConfirmationMenu(s string) bool {
 }
 
 /*
-Select wrapper displaying message s, accepts slices of strings or intergers for o.
+Select select menu wrapper displaying message s, accepts slices of strings or intergers for options o.
 */
 func SelectMenu[T comparable](s string, o []T) any {
 	prompt := promptui.Select{
@@ -371,7 +373,7 @@ func OmitNeedleFromHaystack[T comparable](h []T, n T) []T {
 }
 
 func main() {
-	if err := root.Execute(); err != nil {
+	if err := fang.Execute(context.Background(), root); err != nil {
 		os.Exit(1)
 	}
 }
