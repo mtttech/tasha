@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"charm.land/fang/v2"
-	"github.com/manifoldco/promptui"
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 
@@ -54,6 +53,8 @@ var cmdCreate = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		var pc PC
 		pc.Name = strings.TrimSpace(strings.Join(args, " "))
+		pterm.Success.Println("Creating", pterm.Accent(pc.Name))
+
 		pc.Species = Select("Select your species", d20.GetD20Species())
 		pc.Size = d20.GetSizeBySpecies(pc.Species)
 		pc.Speed = d20.GetSpeedBySpecies(pc.Species)
@@ -90,6 +91,7 @@ var cmdCreate = &cobra.Command{
 			if err := encoder.Encode(pc); err != nil {
 				log.Fatalf("Failed to encode JSON data: %v", err)
 			}
+			pterm.Success.Println("Exported character", pterm.Accent(pc.Name), "to", pterm.Accent(charSheet))
 		}
 	},
 }
@@ -227,7 +229,7 @@ func AssignCharacterClass(b string, s map[string]abilities.AbilityScore) (map[st
 			multiClassOptions = OmitNeedleFromHaystack(multiClassOptions, assignedClass)
 		}
 		// Set the class level
-		assignedLevel := SelectMenu("What level are you", d20.GetLevelSlices(maxLevel)).(int)
+		assignedLevel, _ := strconv.Atoi(Select("What level are you", d20.GetLevelSlices(maxLevel)))
 		// Decrement level for the chosen class from max level
 		maxLevel -= assignedLevel
 		// Apply subclass, if applicable
@@ -315,8 +317,8 @@ func AssignToolProficiencies(c string, t []string, p bool) []string {
 		t = tt
 	case "Monk":
 		if p {
-			proficiency := SelectMenu("Choose a bonus Artisan Tool or Musical Instrument", t)
-			t = []string{proficiency.(string)}
+			proficiency := Select("Choose a bonus Artisan Tool or Musical Instrument", t)
+			t = []string{proficiency}
 		}
 	}
 	slices.Sort(t)
@@ -327,33 +329,12 @@ func AssignToolProficiencies(c string, t []string, p bool) []string {
 Confirmation select menu wrapper displaying message s.
 */
 func ConfirmationMenu(s string) bool {
-	prompt := promptui.Select{
-		Label: s,
-		Items: []string{"Yes", "No"},
-	}
-	_, selection, _ := prompt.Run()
-	switch selection {
+	prompt := Select(s, []string{"Yes", "No"})
+	switch prompt {
 	case "Yes":
 		return true
 	default:
 		return false
-	}
-}
-
-/*
-Select select menu wrapper displaying message s, accepts slices of strings or intergers for options o.
-*/
-func SelectMenu[T comparable](s string, o []T) any {
-	prompt := promptui.Select{
-		Label: s,
-		Items: o,
-	}
-	_, selection, _ := prompt.Run()
-	result, err := strconv.Atoi(selection)
-	if err == nil {
-		return result
-	} else {
-		return selection
 	}
 }
 

@@ -4,7 +4,6 @@ go 1.27.0
 
 require (
 	charm.land/fang/v2 v2.1.0
-	github.com/manifoldco/promptui v0.9.0
 	github.com/pterm/pterm v0.12.86-0.20261217031611-1e256fc2fa88
 	github.com/spf13/cobra v1.10.2
 )
@@ -20,7 +19,6 @@ require (
 	github.com/charmbracelet/x/term v0.2.2 // indirect
 	github.com/charmbracelet/x/termios v0.1.1 // indirect
 	github.com/charmbracelet/x/windows v0.2.2 // indirect
-	github.com/chzyer/readline v1.5.1 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect

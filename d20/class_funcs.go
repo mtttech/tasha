@@ -6,6 +6,7 @@ package d20
 import (
 	"maps"
 	"slices"
+	"strconv"
 )
 
 /*
@@ -55,10 +56,10 @@ func GetHitDieByClass(c string) int {
 /*
 Returns level slices m from 1 to max.
 */
-func GetLevelSlices(m int) []int {
-	var levels []int
+func GetLevelSlices(m int) []string {
+	var levels []string
 	for i := 1; i <= m; i++ {
-		levels = append(levels, i)
+		levels = append(levels, strconv.Itoa(i))
 	}
 	return levels
 }
