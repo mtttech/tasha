@@ -16,6 +16,7 @@ import (
 
 	"charm.land/fang/v2"
 	"github.com/manifoldco/promptui"
+	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 
 	"tasha/abilities"
@@ -54,12 +55,12 @@ var cmdCreate = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		var pc PC
 		pc.Name = strings.TrimSpace(args[0])
-		pc.Species = SelectMenu("Select your species", d20.GetD20Species()).(string)
+		pc.Species = Select("Select your species", d20.GetD20Species())
 		pc.Size = d20.GetSizeBySpecies(pc.Species)
 		pc.Speed = d20.GetSpeedBySpecies(pc.Species)
 		pc.Traits = d20.GetTraitsBySpecies(pc.Species)
-		pc.Gender = SelectMenu("Select your gender", []string{"Female", "Male"}).(string)
-		pc.Background = SelectMenu("Select your background", d20.GetD20Backgrounds()).(string)
+		pc.Gender = Select("Select your gender", []string{"Female", "Male"})
+		pc.Background = Select("Select your background", d20.GetD20Backgrounds())
 		pc.AbilityScores = AssignAbilityScores(pc.Background)
 
 		// Assign your class, features, proficiencies, and skills
@@ -112,18 +113,19 @@ func AssignAbilityScores(b string) map[string]abilities.AbilityScore {
 	}
 	abilityScoreMap := make(map[string]abilities.AbilityScore)
 	generatedScores := abilities.GenerateScores()
+	// Select a value for each ability
 	for _, ability := range abilityOptions {
 		score := SelectMenu(fmt.Sprintf("Assign your %s score", ability), generatedScores).(int)
 		generatedScores = OmitNeedleFromHaystack(generatedScores, score)
 		abilities.UpdateAbilityScore(abilityScoreMap, ability, score)
 	}
 	// Apply background ability bonuses
-	backgroundBonus := SelectMenu("Choose your background bonus array", []string{"2/1", "1/1/1"})
+	backgroundBonus := Select("Choose your background bonus array", []string{"2/1", "1/1/1"})
 	backgroundAbilities := d20.GetAssociatedAbilitiesByBackground(b)
 	if backgroundBonus == "2/1" {
 		bonusValue := 2
 		for i := 1; i <= 2; i++ {
-			ability := SelectMenu(fmt.Sprintf("Choose your bonus ability +%d", bonusValue), backgroundAbilities).(string)
+			ability := Select(fmt.Sprintf("Choose your bonus ability +%d", bonusValue), backgroundAbilities)
 			backgroundAbilities = OmitNeedleFromHaystack(backgroundAbilities, ability)
 			newScore := abilityScoreMap[ability].Score + bonusValue
 			abilities.UpdateAbilityScore(abilityScoreMap, ability, newScore)
@@ -152,16 +154,15 @@ func assign_asi_bonus(s map[string]abilities.AbilityScore) map[string]abilities.
 		"Wisdom",
 		"Charisma",
 	}
-	asiBonus := SelectMenu("Choose your bonus", []string{"2", "1"})
-	bonusValue, _ := strconv.Atoi(asiBonus.(string))
+	bonusValue, _ := strconv.Atoi(Select("Choose your bonus", []string{"2", "1"}))
 	if bonusValue == 2 { // Adds +2 to one specified score.
-		ability := SelectMenu(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions).(string)
+		ability := Select(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions)
 		newScore := s[ability].Score + bonusValue
 		abilities.UpdateAbilityScore(s, ability, newScore)
 		fmt.Printf("A +%d bonus was applied to your %s ability score.\n", bonusValue, ability)
 	} else { // Adds +1 to two specified scores.
 		for i := 1; i <= 2; i++ {
-			ability := SelectMenu(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions).(string)
+			ability := Select(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions)
 			abilityOptions = OmitNeedleFromHaystack(abilityOptions, ability)
 			new_score := s[ability].Score + 1
 			abilities.UpdateAbilityScore(s, ability, new_score)
@@ -176,7 +177,7 @@ Assign upgrades based upon the instances of "Ability Score Improvement" in class
 */
 func AssignASIBonus(f []string, s map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
 	for i := 1; i < d20.GetAllottedFeats(f); i++ {
-		selection := SelectMenu("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
+		selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
 		switch selection {
 		case "Add Feat":
 			fmt.Println("Add additional feat.")
@@ -219,10 +220,10 @@ func AssignCharacterClass(b string, s map[string]abilities.AbilityScore) (map[st
 	// Select your class(es)
 	for {
 		if !isMulticlassed {
-			assignedClass = SelectMenu("Select your class", singleClassOptions).(string)
+			assignedClass = Select("Select your class", singleClassOptions)
 			singleClassOptions = OmitNeedleFromHaystack(singleClassOptions, assignedClass)
 		} else {
-			assignedClass = SelectMenu("Select your additional class", multiClassOptions).(string)
+			assignedClass = Select("Select your additional class", multiClassOptions)
 			multiClassOptions = OmitNeedleFromHaystack(multiClassOptions, assignedClass)
 		}
 		// Set the class level
@@ -232,7 +233,7 @@ func AssignCharacterClass(b string, s map[string]abilities.AbilityScore) (map[st
 		// Apply subclass, if applicable
 		assignedSubclass := ""
 		if assignedLevel >= 3 {
-			assignedSubclass = SelectMenu("What is your subclass", d20.GetSubclassesByClass(assignedClass)).(string)
+			assignedSubclass = Select("What is your subclass", d20.GetSubclassesByClass(assignedClass))
 		}
 		assignedClasses[assignedClass] = d20.Class{
 			Level:    assignedLevel,
@@ -283,7 +284,7 @@ func AssignClassSkills(c string, s []string, p bool) []string {
 	}
 	// Select class skills from a list of applicable skills.
 	for i := 1; i <= d20.GetSkillPointsByClass(c, p); i++ {
-		skill := SelectMenu("Choose a class skill", classSkillList).(string)
+		skill := Select("Choose a class skill", classSkillList)
 		assignedSkills = append(assignedSkills, skill)
 		classSkillList = OmitNeedleFromHaystack(classSkillList, skill)
 	}
@@ -305,10 +306,10 @@ func AssignToolProficiencies(c string, t []string, p bool) []string {
 		}
 		tt := []string{}
 		for i := 1; i <= num_of_bonuses; i++ {
-			proficiency := SelectMenu("Choose a bonus Musical Instrument", t)
-			tt = append(tt, proficiency.(string))
+			proficiency := Select("Choose a bonus Musical Instrument", t)
+			tt = append(tt, proficiency)
 			if num_of_bonuses == 3 {
-				t = OmitNeedleFromHaystack(t, proficiency.(string))
+				t = OmitNeedleFromHaystack(t, proficiency)
 			}
 		}
 		t = tt
@@ -354,6 +355,14 @@ func SelectMenu[T comparable](s string, o []T) any {
 	} else {
 		return selection
 	}
+}
+
+/*
+Select select menu wrapper displaying message s, accepts slices of strings or intergers for options o.
+*/
+func Select(s string, o []string) string {
+	rslt, _ := pterm.NewSelect(s, o).WithDefault(o[0]).Show()
+	return rslt
 }
 
 /*
