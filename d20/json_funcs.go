@@ -10,12 +10,12 @@ import (
 )
 
 var (
-	d20Backgrounds  = load_backgrounds()
-	d20Classes      = load_classes()
-	d20Feats        = load_feats()
-	d20Multiclasses = load_multiclasses()
-	d20Skills       = load_skills()
-	d20Species      = load_species()
+	d20Backgrounds  = loadData("json/backgrounds.json", func(b Background) string { return b.Name })
+	d20Classes      = loadData("json/classes.json", func(c Classes) string { return c.Name })
+	d20Feats        = loadData("json/feats.json", func(f Feat) string { return f.Name })
+	d20Multiclasses = loadData("json/multiclasses.json", func(m Multiclass) string { return m.Name })
+	d20Skills       = loadData("json/skills.json", func(s Skills) string { return s.Name })
+	d20Species      = loadData("json/species.json", func(s Species) string { return s.Name })
 )
 
 type Background struct {
@@ -74,140 +74,23 @@ type Species struct {
 	Traits []string `json:"traits"`
 }
 
-/*
-Returns a map of d20 backgrounds.
-*/
-func load_backgrounds() map[string]Background {
-	byteValue, err := os.ReadFile("json/backgrounds.json")
+// loadData streams a JSON array from path and indexes items into a pre-sized map using keyFn.
+func loadData[T any](path string, keyFn func(T) string) map[string]T {
+	f, err := os.Open(path)
 	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
+		log.Fatalf("Error opening %s: %v", path, err)
+	}
+	defer f.Close()
+
+	var items []T
+	if err := json.NewDecoder(f).Decode(&items); err != nil {
+		log.Fatalf("Error parsing %s: %v", path, err)
 	}
 
-	var backgrounds []Background
-	err = json.Unmarshal(byteValue, &backgrounds)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
+	result := make(map[string]T, len(items))
+	for _, item := range items {
+		result[keyFn(item)] = item
 	}
 
-	b := make(map[string]Background)
-	for _, background := range backgrounds {
-		b[background.Name] = Background{background.Name, background.Ability, background.Feats, background.Skills, background.Tools}
-	}
-
-	return b
-}
-
-/*
-Returns a map of d20 classes.
-*/
-func load_classes() map[string]Classes {
-	byteValue, err := os.ReadFile("json/classes.json")
-	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
-	}
-
-	var classes []Classes
-	err = json.Unmarshal(byteValue, &classes)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
-	}
-
-	c := make(map[string]Classes)
-	for _, class := range classes {
-		c[class.Name] = Classes{class.Name, class.Armors, class.Features, class.HitDie, class.SavingThrows, class.Subclasses, class.Tools, class.Weapons}
-	}
-
-	return c
-}
-
-/*
-Returns a map of d20 feats.
-*/
-func load_feats() map[string]Feat {
-	byteValue, err := os.ReadFile("json/feats.json")
-	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
-	}
-
-	var feats []Feat
-	err = json.Unmarshal(byteValue, &feats)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
-	}
-
-	f := make(map[string]Feat)
-	for _, feat := range feats {
-		f[feat.Name] = Feat{feat.Name, feat.Ability, feat.Armors, feat.Category, feat.Features, feat.Level, feat.Tools, feat.Weapons}
-	}
-
-	return f
-}
-
-/*
-Returns a map of d20 multiclassed classes.
-*/
-func load_multiclasses() map[string]Multiclass {
-	byteValue, err := os.ReadFile("json/multiclasses.json")
-	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
-	}
-
-	var multiclasses []Multiclass
-	err = json.Unmarshal(byteValue, &multiclasses)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
-	}
-
-	m := make(map[string]Multiclass)
-	for _, class := range multiclasses {
-		m[class.Name] = Multiclass{class.Name, class.Ability, class.Armors, class.Tools, class.Weapons}
-	}
-
-	return m
-}
-
-/*
-Returns a map of d20 skills.
-*/
-func load_skills() map[string]Skills {
-	byteValue, err := os.ReadFile("json/skills.json")
-	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
-	}
-
-	var skills []Skills
-	err = json.Unmarshal(byteValue, &skills)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
-	}
-
-	s := make(map[string]Skills)
-	for _, skill := range skills {
-		s[skill.Name] = Skills{skill.Name, skill.Ability, skill.Classes}
-	}
-
-	return s
-}
-
-/*
-Returns a map of d20 species.
-*/
-func load_species() map[string]Species {
-	byteValue, err := os.ReadFile("json/species.json")
-	if err != nil {
-		log.Fatalf("Error reading file: %v", err)
-	}
-
-	var species []Species
-	err = json.Unmarshal(byteValue, &species)
-	if err != nil {
-		log.Fatalf("Error parsing JSON: %v", err)
-	}
-
-	s := make(map[string]Species)
-	for _, specie := range species {
-		s[specie.Name] = Species{specie.Name, specie.Size, specie.Speed, specie.Traits}
-	}
-
-	return s
+	return result
 }
