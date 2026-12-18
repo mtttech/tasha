@@ -6,6 +6,7 @@ package abilities
 import (
 	"math/rand"
 	"slices"
+	"strconv"
 )
 
 type AbilityScore struct {
@@ -70,7 +71,7 @@ Will automatically reroll the results if one or both of the following is true:
  1. If the smallest attribute < 8
  2. If the largest attribute < 15
 */
-func GenerateScores() []int {
+func GenerateScores() []string {
 	var generatedScores []int
 	for {
 		generatedScores = roll_six()
@@ -80,7 +81,12 @@ func GenerateScores() []int {
 	}
 	slices.Sort(generatedScores)
 	slices.Reverse(generatedScores)
-	return generatedScores
+	// Convert results for select menu
+	var finalScores []string
+	for _, score := range generatedScores {
+		finalScores = append(finalScores, strconv.Itoa(score))
+	}
+	return finalScores
 }
 
 /*

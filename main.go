@@ -51,10 +51,9 @@ var root = &cobra.Command{
 var cmdCreate = &cobra.Command{
 	Use:   "create",
 	Short: "Create a new character",
-	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		var pc PC
-		pc.Name = strings.TrimSpace(args[0])
+		pc.Name = strings.TrimSpace(strings.Join(args, " "))
 		pc.Species = Select("Select your species", d20.GetD20Species())
 		pc.Size = d20.GetSizeBySpecies(pc.Species)
 		pc.Speed = d20.GetSpeedBySpecies(pc.Species)
@@ -115,8 +114,9 @@ func AssignAbilityScores(b string) map[string]abilities.AbilityScore {
 	generatedScores := abilities.GenerateScores()
 	// Select a value for each ability
 	for _, ability := range abilityOptions {
-		score := SelectMenu(fmt.Sprintf("Assign your %s score", ability), generatedScores).(int)
-		generatedScores = OmitNeedleFromHaystack(generatedScores, score)
+		value := Select(fmt.Sprintf("Assign your %s score", ability), generatedScores)
+		generatedScores = OmitNeedleFromHaystack(generatedScores, value)
+		score, _ := strconv.Atoi(value)
 		abilities.UpdateAbilityScore(abilityScoreMap, ability, score)
 	}
 	// Apply background ability bonuses
