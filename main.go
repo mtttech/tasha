@@ -22,6 +22,15 @@ import (
 	"tasha/d20"
 )
 
+var standardAbilities = []string{
+	"Strength",
+	"Dexterity",
+	"Constitution",
+	"Intelligence",
+	"Wisdom",
+	"Charisma",
+}
+
 type PC struct {
 	Name             string                            `json:"name"`
 	Species          string                            `json:"species"`
@@ -42,6 +51,15 @@ type PC struct {
 	Feats            []string                          `json:"feats"`
 }
 
+type ClassAssignment struct {
+	Classes  map[string]d20.Class
+	Features []string
+	Armors   []string
+	Tools    []string
+	Weapons  []string
+	Skills   []string
+}
+
 var root = &cobra.Command{
 	Use:   "tasha",
 	Short: "Create 5.5e Dungeons & Dragons characters.",
@@ -51,8 +69,9 @@ var cmdCreate = &cobra.Command{
 	Use:   "create",
 	Short: "Create a new character",
 	Run: func(cmd *cobra.Command, args []string) {
-		var pc PC
-		pc.Name = strings.TrimSpace(strings.Join(args, " "))
+		pc := PC{
+			Name: strings.TrimSpace(strings.Join(args, " ")),
+		}
 		pterm.Success.Println("Creating", pterm.Accent(pc.Name))
 
 		pc.Species = Select("Select your species", d20.GetD20Species())
@@ -63,35 +82,19 @@ var cmdCreate = &cobra.Command{
 		pc.Background = Select("Select your background", d20.GetD20Backgrounds())
 		pc.AbilityScores = AssignAbilityScores(pc.Background)
 
-		// Assign your class, features, proficiencies, and skills
-		assignedClass, assignedFeatures, assignedArmors, assignedTools, assignedWeapons, assignedSkills := AssignCharacterClass(pc.Background, pc.AbilityScores)
-
-		pc.Class = assignedClass
-		pc.Level = d20.GetTotalLevel(assignedClass)
+		assigned := AssignCharacterClass(pc.Background, pc.AbilityScores)
+		pc.Class = assigned.Classes
+		pc.Level = d20.GetTotalLevel(assigned.Classes)
 		pc.ProficiencyBonus = d20.CalculateProficiencyBonus(pc.Level)
-		pc.Features = assignedFeatures
-		pc.Armors = assignedArmors
-		pc.Tools = assignedTools
-		pc.Weapons = assignedWeapons
-		pc.Skills = assignedSkills
+		pc.Features = assigned.Features
+		pc.Armors = assigned.Armors
+		pc.Tools = assigned.Tools
+		pc.Weapons = assigned.Weapons
+		pc.Skills = assigned.Skills
 		pc.Feats = d20.GetFeatByBackground(pc.Background)
 
-		// Confirmation to export character data to a .json file
 		if ConfirmationMenu("Export this character") {
-			charSheet := strings.ReplaceAll(pc.Name, " ", "_")
-			charSheet = fmt.Sprintf("%s.json", strings.ToLower(charSheet))
-			fp, err := os.Create(charSheet)
-			if err != nil {
-				log.Fatalf("Failed to create character: %v", err)
-			}
-			defer fp.Close()
-
-			encoder := json.NewEncoder(fp)
-			encoder.SetIndent("", "	")
-			if err := encoder.Encode(pc); err != nil {
-				log.Fatalf("Failed to encode JSON data: %v", err)
-			}
-			pterm.Success.Println("Exported character", pterm.Accent(pc.Name), "to", pterm.Accent(charSheet))
+			exportCharacter(pc)
 		}
 	},
 }
@@ -100,266 +103,223 @@ func init() {
 	root.AddCommand(cmdCreate)
 }
 
-/*
-Generates, assigns ability scores, and applies bonuses by background b.
-*/
-func AssignAbilityScores(b string) map[string]abilities.AbilityScore {
-	abilityOptions := []string{
-		"Strength",
-		"Dexterity",
-		"Constitution",
-		"Intelligence",
-		"Wisdom",
-		"Charisma",
+// Exports pc to a JSON file.
+func exportCharacter(pc PC) {
+	fileName := fmt.Sprintf("%s.json", strings.ToLower(strings.ReplaceAll(pc.Name, " ", "_")))
+	fp, err := os.Create(fileName)
+	if err != nil {
+		log.Fatalf("Failed to create character file: %v", err)
 	}
-	abilityScoreMap := make(map[string]abilities.AbilityScore)
+	defer fp.Close()
+
+	encoder := json.NewEncoder(fp)
+	encoder.SetIndent("", "\t")
+	if err := encoder.Encode(pc); err != nil {
+		log.Fatalf("Failed to encode JSON data: %v", err)
+	}
+	pterm.Success.Println("Exported character", pterm.Accent(pc.Name), "to", pterm.Accent(fileName))
+}
+
+// AssignAbilityScores generates, assigns ability scores, and applies background bonuses.
+func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
+	scoreMap := make(map[string]abilities.AbilityScore)
 	generatedScores := abilities.GenerateScores()
-	// Select a value for each ability
-	for _, ability := range abilityOptions {
-		value := Select(fmt.Sprintf("Assign your %s score", ability), generatedScores)
-		generatedScores = OmitNeedleFromHaystack(generatedScores, value)
-		score, _ := strconv.Atoi(value)
-		abilities.UpdateAbilityScore(abilityScoreMap, ability, score)
+
+	for _, ability := range standardAbilities {
+		choice := Select(fmt.Sprintf("Assign your %s score", ability), generatedScores)
+		generatedScores = removeFirst(generatedScores, choice)
+		score, _ := strconv.Atoi(choice)
+		abilities.UpdateAbilityScore(scoreMap, ability, score)
 	}
-	// Apply background ability bonuses
-	backgroundBonus := Select("Choose your background bonus array", []string{"2/1", "1/1/1"})
-	backgroundAbilities := d20.GetAssociatedAbilitiesByBackground(b)
-	if backgroundBonus == "2/1" {
-		bonusValue := 2
-		for i := 1; i <= 2; i++ {
-			ability := Select(fmt.Sprintf("Choose your bonus ability +%d", bonusValue), backgroundAbilities)
-			backgroundAbilities = OmitNeedleFromHaystack(backgroundAbilities, ability)
-			newScore := abilityScoreMap[ability].Score + bonusValue
-			abilities.UpdateAbilityScore(abilityScoreMap, ability, newScore)
-			fmt.Printf("A +%d bonus was applied to your %s ability score.\n", bonusValue, ability)
-			bonusValue -= 1
+
+	bonusArray := Select("Choose your background bonus array", []string{"2/1", "1/1/1"})
+	bgAbilities := d20.GetAssociatedAbilitiesByBackground(background)
+
+	if bonusArray == "2/1" {
+		for bonus := 2; bonus >= 1; bonus-- {
+			ability := Select(fmt.Sprintf("Choose your bonus ability +%d", bonus), bgAbilities)
+			bgAbilities = removeFirst(bgAbilities, ability)
+			abilities.UpdateAbilityScore(scoreMap, ability, scoreMap[ability].Score+bonus)
+			pterm.Success.Printf("A +%d bonus was applied to your %s.\n", bonus, ability)
 		}
 	} else {
-		for _, ability := range backgroundAbilities {
-			new_score := abilityScoreMap[ability].Score + 1
-			abilities.UpdateAbilityScore(abilityScoreMap, ability, new_score)
-			fmt.Printf("A +1 bonus was applied to your %s ability score.\n", ability)
+		for _, ability := range bgAbilities {
+			abilities.UpdateAbilityScore(scoreMap, ability, scoreMap[ability].Score+1)
+			pterm.Success.Printf("A +1 bonus was applied to your %s.\n", ability)
 		}
 	}
-	return abilityScoreMap
+
+	return scoreMap
 }
 
-/*
-Assign character's ability score improvement bonuses.
-*/
-func assign_asi_bonus(s map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
-	abilityOptions := []string{
-		"Strength",
-		"Dexterity",
-		"Constitution",
-		"Intelligence",
-		"Wisdom",
-		"Charisma",
-	}
-	bonusValue, _ := strconv.Atoi(Select("Choose your bonus", []string{"2", "1"}))
-	if bonusValue == 2 { // Adds +2 to one specified score.
-		ability := Select(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions)
-		newScore := s[ability].Score + bonusValue
-		abilities.UpdateAbilityScore(s, ability, newScore)
-		fmt.Printf("A +%d bonus was applied to your %s ability score.\n", bonusValue, ability)
-	} else { // Adds +1 to two specified scores.
-		for i := 1; i <= 2; i++ {
-			ability := Select(fmt.Sprintf("Which ability do you want to upgrade by +%d", bonusValue), abilityOptions)
-			abilityOptions = OmitNeedleFromHaystack(abilityOptions, ability)
-			new_score := s[ability].Score + 1
-			abilities.UpdateAbilityScore(s, ability, new_score)
-			fmt.Printf("A +1 bonus was applied to your %s ability score.\n", ability)
-		}
-	}
-	return s
-}
-
-/*
-Assign upgrades based upon the instances of "Ability Score Improvement" in class features f.
-*/
-func AssignASIBonus(f []string, s map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
-	for i := 1; i < d20.GetAllottedFeats(f); i++ {
+// AssignASIBonus applies upgrades based on "Ability Score Improvement" instances in class features.
+func AssignASIBonus(features []string, scores map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
+	for i := 1; i < d20.GetAllottedFeats(features); i++ {
 		selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
 		switch selection {
 		case "Add Feat":
-			fmt.Println("Add additional feat.")
+			pterm.Success.Println("Add additional feat.")
 		case "Upgrade Ability":
-			fmt.Println("Upgrade ability score.")
-			s = assign_asi_bonus(s)
+			pterm.Success.Println("Upgrade ability score.")
+			applyASIBonus(scores)
 		}
 	}
-	return s
+	return scores
 }
 
-/*
-Assign PC's class using the specified background b and ability scores s.
+func applyASIBonus(scores map[string]abilities.AbilityScore) {
+	options := slices.Clone(standardAbilities)
+	bonus, _ := strconv.Atoi(Select("Choose your bonus", []string{"2", "1"}))
 
-Returns the following character details:
-
-	character class(es)
-	class features
-	armor proficiencies
-	tool proficiencies
-	weapon proficiencies
-	skills
-*/
-func AssignCharacterClass(b string, s map[string]abilities.AbilityScore) (map[string]d20.Class, []string, []string, []string, []string, []string) {
-	var assignedClass string
-	assignedArmors := []string{}
-	assignedClasses := make(map[string]d20.Class)
-	assignedFeatures := []string{}
-	assignedSkills := []string{}
-	assignedWeapons := []string{}
-	assignedTools := []string{}
-	isMulticlassed := false
-	maxLevel := 20
-	multiClassOptions := []string{}
-	singleClassOptions := d20.GetD20Classes()
-	// Populate multiClassOptions, if applicable
-	if len(multiClassOptions) == 0 {
-		multiClassOptions = d20.GetValidMulticlassOptions(s)
+	if bonus == 2 {
+		ability := Select("Which ability do you want to upgrade by +2", options)
+		abilities.UpdateAbilityScore(scores, ability, scores[ability].Score+2)
+		pterm.Success.Printf("A +2 bonus was applied to your %s.\n", ability)
+		return
 	}
-	// Select your class(es)
+
+	for range 2 {
+		ability := Select("Which ability do you want to upgrade by +1", options)
+		options = removeFirst(options, ability)
+		abilities.UpdateAbilityScore(scores, ability, scores[ability].Score+1)
+		pterm.Success.Printf("A +1 bonus was applied to your %s.\n", ability)
+	}
+}
+
+// AssignCharacterClass assigns the PC's class(es), features, proficiencies, and skills.
+func AssignCharacterClass(background string, scores map[string]abilities.AbilityScore) ClassAssignment {
+	result := ClassAssignment{
+		Classes: make(map[string]d20.Class),
+		Skills:  d20.GetSkillsByBackground(background),
+	}
+
+	singleClassOptions := d20.GetD20Classes()
+	multiClassOptions := d20.GetValidMulticlassOptions(scores)
+	isMulticlassed := false
+	remainingLevels := 20
+
 	for {
+		var chosenClass string
 		if !isMulticlassed {
-			assignedClass = Select("Select your class", singleClassOptions)
-			singleClassOptions = OmitNeedleFromHaystack(singleClassOptions, assignedClass)
+			chosenClass = Select("Select your class", singleClassOptions)
+			singleClassOptions = removeFirst(singleClassOptions, chosenClass)
 		} else {
-			assignedClass = Select("Select your additional class", multiClassOptions)
-			multiClassOptions = OmitNeedleFromHaystack(multiClassOptions, assignedClass)
+			chosenClass = Select("Select your additional class", multiClassOptions)
+			multiClassOptions = removeFirst(multiClassOptions, chosenClass)
 		}
-		// Set the class level
-		assignedLevel, _ := strconv.Atoi(Select("What level are you", d20.GetLevelSlices(maxLevel)))
-		// Decrement level for the chosen class from max level
-		maxLevel -= assignedLevel
-		// Apply subclass, if applicable
-		assignedSubclass := ""
-		if assignedLevel >= 3 {
-			assignedSubclass = Select("What is your subclass", d20.GetSubclassesByClass(assignedClass))
+
+		level, _ := strconv.Atoi(Select("What level are you", d20.GetLevelSlices(remainingLevels)))
+		remainingLevels -= level
+
+		var subclass string
+		if level >= 3 {
+			subclass = Select("What is your subclass", d20.GetSubclassesByClass(chosenClass))
 		}
-		assignedClasses[assignedClass] = d20.Class{
-			Level:    assignedLevel,
-			Subclass: assignedSubclass,
+
+		result.Classes[chosenClass] = d20.Class{
+			Level:    level,
+			Subclass: subclass,
 		}
-		// Assign armor profiencies
-		assignedArmors = append(assignedArmors, d20.GetArmorsByClass(assignedClass)...)
-		// Assign your class features
-		assignedFeatures = append(assignedFeatures, d20.GetFeaturesByClass(assignedClass, assignedLevel)...)
-		// Assign weapon profiencies
-		assignedWeapons = append(assignedWeapons, d20.GetWeaponsByClass(assignedClass)...)
-		// Assign your class skills, tool proficiencies
-		if !isMulticlassed {
-			assignedSkills = AssignClassSkills(assignedClass, d20.GetSkillsByBackground(b), true)
-			assignedTools = append(assignedTools, AssignToolProficiencies(assignedClass, d20.GetToolsByClass(assignedClass), true)...)
-		} else {
-			assignedSkills = AssignClassSkills(assignedClass, assignedSkills, false)
-			assignedTools = append(assignedTools, AssignToolProficiencies(assignedClass, d20.GetToolsByClass(assignedClass), false)...)
+
+		isPrimary := !isMulticlassed
+		result.Armors = append(result.Armors, d20.GetArmorsByClass(chosenClass)...)
+		result.Features = append(result.Features, d20.GetFeaturesByClass(chosenClass, level)...)
+		result.Weapons = append(result.Weapons, d20.GetWeaponsByClass(chosenClass)...)
+		result.Skills = AssignClassSkills(chosenClass, result.Skills, isPrimary)
+		result.Tools = append(result.Tools, AssignToolProficiencies(chosenClass, d20.GetToolsByClass(chosenClass), isPrimary)...)
+
+		for selected := range maps.Keys(result.Classes) {
+			multiClassOptions = removeFirst(multiClassOptions, selected)
 		}
-		// Clean up selected classes for multiclassing
-		for _, selected_class := range slices.Collect(maps.Keys(assignedClasses)) {
-			multiClassOptions = OmitNeedleFromHaystack(multiClassOptions, selected_class)
-		}
-		// Add secondary class, if applicable
-		if len(multiClassOptions) > 0 && maxLevel > 0 && ConfirmationMenu(("Add another class")) {
-			if !isMulticlassed {
-				isMulticlassed = true
-			}
+
+		if len(multiClassOptions) > 0 && remainingLevels > 0 && ConfirmationMenu("Add another class") {
+			isMulticlassed = true
 			continue
 		}
 		break
 	}
-	return assignedClasses, assignedFeatures, assignedArmors, assignedTools, assignedWeapons, assignedSkills
+
+	result.Armors = uniqueSorted(result.Armors)
+	result.Weapons = uniqueSorted(result.Weapons)
+	result.Tools = uniqueSorted(result.Tools)
+	return result
 }
 
-/*
-Assign PC class skills by class c, exluding possessed skills s.
-*/
-func AssignClassSkills(c string, s []string, p bool) []string {
-	assignedSkills := s
-	classSkillList := d20.GetSkillsByClass(c)
-	// Remove skills that are already known to the player.
-	for _, omitted_skill := range s {
-		if slices.Contains(classSkillList, omitted_skill) {
-			classSkillList = OmitNeedleFromHaystack(classSkillList, omitted_skill)
-			fmt.Printf("The skill %s was omitted.", omitted_skill)
+// AssignClassSkills assigns class skills while excluding already known skills.
+func AssignClassSkills(class string, knownSkills []string, isPrimary bool) []string {
+	assigned := slices.Clone(knownSkills)
+	available := slices.DeleteFunc(d20.GetSkillsByClass(class), func(skill string) bool {
+		if slices.Contains(knownSkills, skill) {
+			pterm.Success.Printf("The skill %s was omitted.\n", skill)
+			return true
 		}
+		return false
+	})
+
+	for range d20.GetSkillPointsByClass(class, isPrimary) {
+		skill := Select("Choose a class skill", available)
+		assigned = append(assigned, skill)
+		available = removeFirst(available, skill)
 	}
-	// Select class skills from a list of applicable skills.
-	for i := 1; i <= d20.GetSkillPointsByClass(c, p); i++ {
-		skill := Select("Choose a class skill", classSkillList)
-		assignedSkills = append(assignedSkills, skill)
-		classSkillList = OmitNeedleFromHaystack(classSkillList, skill)
-	}
-	slices.Sort(assignedSkills)
-	return assignedSkills
+
+	slices.Sort(assigned)
+	return assigned
 }
 
-/*
-Assign tool proficiencies by class c assigning tool proficiencies t.
-*/
-func AssignToolProficiencies(c string, t []string, p bool) []string {
-	switch c {
+// AssignToolProficiencies handles class-specific tool/instrument selections.
+func AssignToolProficiencies(class string, tools []string, isPrimary bool) []string {
+	switch class {
 	case "Bard":
-		var num_of_bonuses int
-		if p {
-			num_of_bonuses = 3
-		} else {
-			num_of_bonuses = 1
+		picks := 1
+		if isPrimary {
+			picks = 3
 		}
-		tt := []string{}
-		for i := 1; i <= num_of_bonuses; i++ {
-			proficiency := Select("Choose a bonus Musical Instrument", t)
-			tt = append(tt, proficiency)
-			if num_of_bonuses == 3 {
-				t = OmitNeedleFromHaystack(t, proficiency)
+		available := slices.Clone(tools)
+		var chosen []string
+		for range picks {
+			prof := Select("Choose a bonus Musical Instrument", available)
+			chosen = append(chosen, prof)
+			if picks == 3 {
+				available = removeFirst(available, prof)
 			}
 		}
-		t = tt
+		tools = chosen
+
 	case "Monk":
-		if p {
-			proficiency := Select("Choose a bonus Artisan Tool or Musical Instrument", t)
-			t = []string{proficiency}
+		if isPrimary {
+			prof := Select("Choose a bonus Artisan Tool or Musical Instrument", tools)
+			tools = []string{prof}
 		}
 	}
-	slices.Sort(t)
-	return t
+
+	slices.Sort(tools)
+	return tools
 }
 
-/*
-Confirmation select menu wrapper displaying message s.
-*/
-func ConfirmationMenu(s string) bool {
-	prompt := Select(s, []string{"Yes", "No"})
-	switch prompt {
-	case "Yes":
-		return true
-	default:
-		return false
+// ConfirmationMenu displays a Yes/No prompt and returns true if "Yes" is chosen.
+func ConfirmationMenu(prompt string) bool {
+	return Select(prompt, []string{"Yes", "No"}) == "Yes"
+}
+
+// Select displays an interactive selection menu with the first option as default.
+func Select(prompt string, options []string) string {
+	result, _ := pterm.NewSelect(prompt, options).WithDefault(options[0]).Show()
+	return result
+}
+
+// Removes the first instance of the target.
+func removeFirst[T comparable](slice []T, target T) []T {
+	if idx := slices.Index(slice, target); idx != -1 {
+		return slices.Delete(slices.Clone(slice), idx, idx+1)
 	}
+	return slice
 }
 
-/*
-Select select menu wrapper displaying message s, accepts slices of strings or intergers for options o.
-*/
-func Select(s string, o []string) string {
-	rslt, _ := pterm.NewSelect(s, o).WithDefault(o[0]).Show()
-	return rslt
-}
-
-/*
-Returns the given haystack h minus the first instance of needle n.
-*/
-func OmitNeedleFromHaystack[T comparable](h []T, n T) []T {
-	needleFound := false
-	updatedHaystack := []T{}
-	for _, obj := range h {
-		if !needleFound && n == obj {
-			needleFound = true
-		} else {
-			updatedHaystack = append(updatedHaystack, obj)
-		}
-	}
-	return updatedHaystack
+// Makes sure duplicate items are removed in the final slice.
+func uniqueSorted(items []string) []string {
+	cloned := slices.Clone(items)
+	slices.Sort(cloned)
+	return slices.Compact(cloned)
 }
 
 func main() {

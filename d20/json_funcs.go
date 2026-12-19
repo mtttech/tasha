@@ -74,16 +74,18 @@ type Species struct {
 	Traits []string `json:"traits"`
 }
 
-// loadData streams a JSON array from path and indexes items into a pre-sized map using keyFn.
+/*
+loadData streams a JSON array from path and indexes items into a pre-sized map using keyFn.
+*/
 func loadData[T any](path string, keyFn func(T) string) map[string]T {
-	f, err := os.Open(path)
+	fp, err := os.Open(path)
 	if err != nil {
 		log.Fatalf("Error opening %s: %v", path, err)
 	}
-	defer f.Close()
+	defer fp.Close()
 
 	var items []T
-	if err := json.NewDecoder(f).Decode(&items); err != nil {
+	if err := json.NewDecoder(fp).Decode(&items); err != nil {
 		log.Fatalf("Error parsing %s: %v", path, err)
 	}
 
