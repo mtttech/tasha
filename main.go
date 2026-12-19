@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -31,6 +30,15 @@ var standardAbilities = []string{
 	"Charisma",
 }
 
+type ClassAssignment struct {
+	Classes  map[string]d20.Class
+	Features []string
+	Armors   []string
+	Tools    []string
+	Weapons  []string
+	Skills   []string
+}
+
 type PC struct {
 	Name             string                            `json:"name"`
 	Species          string                            `json:"species"`
@@ -51,18 +59,9 @@ type PC struct {
 	Feats            []string                          `json:"feats"`
 }
 
-type ClassAssignment struct {
-	Classes  map[string]d20.Class
-	Features []string
-	Armors   []string
-	Tools    []string
-	Weapons  []string
-	Skills   []string
-}
-
 var root = &cobra.Command{
 	Use:   "tasha",
-	Short: "Create 5.5e Dungeons & Dragons characters.",
+	Short: "Create 5.5e (2024) Dungeons & Dragons characters.",
 }
 
 var cmdCreate = &cobra.Command{
@@ -103,12 +102,12 @@ func init() {
 	root.AddCommand(cmdCreate)
 }
 
-// Exports pc to a JSON file.
+// Exports pc data to a JSON file.
 func exportCharacter(pc PC) {
 	fileName := fmt.Sprintf("%s.json", strings.ToLower(strings.ReplaceAll(pc.Name, " ", "_")))
 	fp, err := os.Create(fileName)
 	if err != nil {
-		log.Fatalf("Failed to create character file: %v", err)
+		log.Fatalf("Failed to export the character: %v", err)
 	}
 	defer fp.Close()
 
@@ -140,20 +139,20 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 			ability := Select(fmt.Sprintf("Choose your bonus ability +%d", bonus), bgAbilities)
 			bgAbilities = removeFirst(bgAbilities, ability)
 			abilities.UpdateAbilityScore(scoreMap, ability, scoreMap[ability].Score+bonus)
-			pterm.Success.Printf("A +%d bonus was applied to your %s.\n", bonus, ability)
+			pterm.Success.Printf("A +%s bonus was applied to your %s.\n", pterm.Accent(bonus), pterm.Accent(ability))
 		}
 	} else {
 		for _, ability := range bgAbilities {
 			abilities.UpdateAbilityScore(scoreMap, ability, scoreMap[ability].Score+1)
-			pterm.Success.Printf("A +1 bonus was applied to your %s.\n", ability)
+			pterm.Success.Printf("A +1 bonus was applied to your %s.\n", pterm.Accent(ability))
 		}
 	}
 
 	return scoreMap
 }
 
-// AssignASIBonus applies upgrades based on "Ability Score Improvement" instances in class features.
-func AssignASIBonus(features []string, scores map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
+// AssignASI assigns "Ability Score Improvement" upgrades.
+func AssignASI(features []string, scores map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
 	for i := 1; i < d20.GetAllottedFeats(features); i++ {
 		selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
 		switch selection {
@@ -167,6 +166,7 @@ func AssignASIBonus(features []string, scores map[string]abilities.AbilityScore)
 	return scores
 }
 
+// Applies ability score upgrades for Ability Score Improvement.
 func applyASIBonus(scores map[string]abilities.AbilityScore) {
 	options := slices.Clone(standardAbilities)
 	bonus, _ := strconv.Atoi(Select("Choose your bonus", []string{"2", "1"}))
@@ -174,7 +174,7 @@ func applyASIBonus(scores map[string]abilities.AbilityScore) {
 	if bonus == 2 {
 		ability := Select("Which ability do you want to upgrade by +2", options)
 		abilities.UpdateAbilityScore(scores, ability, scores[ability].Score+2)
-		pterm.Success.Printf("A +2 bonus was applied to your %s.\n", ability)
+		pterm.Success.Printf("A +2 bonus was applied to your %s.\n", pterm.Accent(ability))
 		return
 	}
 
@@ -182,7 +182,7 @@ func applyASIBonus(scores map[string]abilities.AbilityScore) {
 		ability := Select("Which ability do you want to upgrade by +1", options)
 		options = removeFirst(options, ability)
 		abilities.UpdateAbilityScore(scores, ability, scores[ability].Score+1)
-		pterm.Success.Printf("A +1 bonus was applied to your %s.\n", ability)
+		pterm.Success.Printf("A +1 bonus was applied to your %s.\n", pterm.Accent(ability))
 	}
 }
 
@@ -193,7 +193,6 @@ func AssignCharacterClass(background string, scores map[string]abilities.Ability
 		Skills:  d20.GetSkillsByBackground(background),
 	}
 
-	singleClassOptions := d20.GetD20Classes()
 	multiClassOptions := d20.GetValidMulticlassOptions(scores)
 	isMulticlassed := false
 	remainingLevels := 20
@@ -201,12 +200,11 @@ func AssignCharacterClass(background string, scores map[string]abilities.Ability
 	for {
 		var chosenClass string
 		if !isMulticlassed {
-			chosenClass = Select("Select your class", singleClassOptions)
-			singleClassOptions = removeFirst(singleClassOptions, chosenClass)
+			chosenClass = Select("Select your class", d20.GetD20Classes())
 		} else {
-			chosenClass = Select("Select your additional class", multiClassOptions)
-			multiClassOptions = removeFirst(multiClassOptions, chosenClass)
+			chosenClass = Select("Select another class", multiClassOptions)
 		}
+		multiClassOptions = removeFirst(multiClassOptions, chosenClass)
 
 		level, _ := strconv.Atoi(Select("What level are you", d20.GetLevelSlices(remainingLevels)))
 		remainingLevels -= level
@@ -228,10 +226,6 @@ func AssignCharacterClass(background string, scores map[string]abilities.Ability
 		result.Skills = AssignClassSkills(chosenClass, result.Skills, isPrimary)
 		result.Tools = append(result.Tools, AssignToolProficiencies(chosenClass, d20.GetToolsByClass(chosenClass), isPrimary)...)
 
-		for selected := range maps.Keys(result.Classes) {
-			multiClassOptions = removeFirst(multiClassOptions, selected)
-		}
-
 		if len(multiClassOptions) > 0 && remainingLevels > 0 && ConfirmationMenu("Add another class") {
 			isMulticlassed = true
 			continue
@@ -250,7 +244,8 @@ func AssignClassSkills(class string, knownSkills []string, isPrimary bool) []str
 	assigned := slices.Clone(knownSkills)
 	available := slices.DeleteFunc(d20.GetSkillsByClass(class), func(skill string) bool {
 		if slices.Contains(knownSkills, skill) {
-			pterm.Success.Printf("The skill %s was omitted.\n", skill)
+			// DEBUG: Making sure known skills were being omitted.
+			//pterm.Success.Printf("The skill %s was omitted.\n", pterm.Accent(skill))
 			return true
 		}
 		return false
@@ -303,6 +298,9 @@ func ConfirmationMenu(prompt string) bool {
 
 // Select displays an interactive selection menu with the first option as default.
 func Select(prompt string, options []string) string {
+	if len(options) == 0 {
+		return ""
+	}
 	result, _ := pterm.NewSelect(prompt, options).WithDefault(options[0]).Show()
 	return result
 }
