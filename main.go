@@ -21,15 +21,6 @@ import (
 	"tasha/d20"
 )
 
-var standardAbilities = []string{
-	"Strength",
-	"Dexterity",
-	"Constitution",
-	"Intelligence",
-	"Wisdom",
-	"Charisma",
-}
-
 type ClassAssignment struct {
 	Classes  map[string]d20.Class
 	Features []string
@@ -59,50 +50,64 @@ type PC struct {
 	Feats            []string                          `json:"feats"`
 }
 
-var root = &cobra.Command{
-	Use:   "tasha",
-	Short: "Create 5.5e (2024) Dungeons & Dragons characters.",
-}
+var (
+	standardAbilities = []string{
+		"Strength",
+		"Dexterity",
+		"Constitution",
+		"Intelligence",
+		"Wisdom",
+		"Charisma",
+	}
 
-var cmdCreate = &cobra.Command{
-	Use:   "create",
-	Short: "Create a new character",
-	Run: func(cmd *cobra.Command, args []string) {
-		pc := PC{
-			Name: strings.TrimSpace(strings.Join(args, " ")),
-		}
-		pterm.Success.Println("Creating", pterm.Accent(pc.Name))
+	version = "dev"
 
-		pc.Species = Select("Select your species", d20.GetD20Species())
-		pc.Size = d20.GetSizeBySpecies(pc.Species)
-		pc.Speed = d20.GetSpeedBySpecies(pc.Species)
-		pc.Traits = d20.GetTraitsBySpecies(pc.Species)
-		pc.Gender = Select("Select your gender", []string{"Female", "Male"})
-		pc.Background = Select("Select your background", d20.GetD20Backgrounds())
-		pc.AbilityScores = AssignAbilityScores(pc.Background)
+	root = &cobra.Command{
+		Use:     "tasha",
+		Short:   "Create 5.5e (2024) Dungeons & Dragons characters.",
+		Version: version,
+	}
 
-		assigned := AssignCharacterClass(pc.Background, pc.AbilityScores)
-		pc.Class = assigned.Classes
-		pc.Level = d20.GetTotalLevel(assigned.Classes)
-		pc.ProficiencyBonus = d20.CalculateProficiencyBonus(pc.Level)
-		pc.Features = assigned.Features
-		pc.Armors = assigned.Armors
-		pc.Tools = assigned.Tools
-		pc.Weapons = assigned.Weapons
-		pc.Skills = assigned.Skills
-		pc.Feats = d20.GetFeatByBackground(pc.Background)
+	cmdCreate = &cobra.Command{
+		Use:   "create",
+		Short: "Create a new character",
+		Run: func(cmd *cobra.Command, args []string) {
+			pc := PC{
+				Name: strings.TrimSpace(strings.Join(args, " ")),
+			}
+			pterm.Success.Println("Creating", pterm.Accent(pc.Name))
 
-		if ConfirmationMenu("Export this character") {
-			exportCharacter(pc)
-		}
-	},
-}
+			pc.Species = Select("Select your species", d20.GetD20Species())
+			pc.Size = d20.GetSizeBySpecies(pc.Species)
+			pc.Speed = d20.GetSpeedBySpecies(pc.Species)
+			pc.Traits = d20.GetTraitsBySpecies(pc.Species)
+			pc.Gender = Select("Select your gender", []string{"Female", "Male"})
+			pc.Background = Select("Select your background", d20.GetD20Backgrounds())
+			pc.AbilityScores = AssignAbilityScores(pc.Background)
+
+			assigned := AssignCharacterClass(pc.Background, pc.AbilityScores)
+			pc.Class = assigned.Classes
+			pc.Level = d20.GetTotalLevel(assigned.Classes)
+			pc.ProficiencyBonus = d20.CalculateProficiencyBonus(pc.Level)
+			pc.Features = assigned.Features
+			pc.Armors = assigned.Armors
+			pc.Tools = assigned.Tools
+			pc.Weapons = assigned.Weapons
+			pc.Skills = assigned.Skills
+			pc.Feats = d20.GetFeatByBackground(pc.Background)
+
+			if ConfirmationMenu("Export this character") {
+				exportCharacter(pc)
+			}
+		},
+	}
+)
 
 func init() {
 	root.AddCommand(cmdCreate)
 }
 
-// Exports pc data to a JSON file.
+// exportCharacter exports pc data to a JSON file.
 func exportCharacter(pc PC) {
 	fileName := fmt.Sprintf("%s.json", strings.ToLower(strings.ReplaceAll(pc.Name, " ", "_")))
 	fp, err := os.Create(fileName)
@@ -166,7 +171,7 @@ func AssignASI(features []string, scores map[string]abilities.AbilityScore) map[
 	return scores
 }
 
-// Applies ability score upgrades for Ability Score Improvement.
+// applyASIBonus applies ability score upgrades for Ability Score Improvement.
 func applyASIBonus(scores map[string]abilities.AbilityScore) {
 	options := slices.Clone(standardAbilities)
 	bonus, _ := strconv.Atoi(Select("Choose your bonus", []string{"2", "1"}))
@@ -301,11 +306,17 @@ func Select(prompt string, options []string) string {
 	if len(options) == 0 {
 		return ""
 	}
-	result, _ := pterm.NewSelect(prompt, options).WithDefault(options[0]).Show()
+
+	result, err := pterm.NewSelect(prompt, options).WithDefault(options[0]).Show()
+	if err != nil {
+		pterm.Error.Println(err)
+		os.Exit(1)
+	}
+
 	return result
 }
 
-// Removes the first instance of the target.
+// removeFirst removes the first instance of the target.
 func removeFirst[T comparable](slice []T, target T) []T {
 	if idx := slices.Index(slice, target); idx != -1 {
 		return slices.Delete(slices.Clone(slice), idx, idx+1)
@@ -313,7 +324,7 @@ func removeFirst[T comparable](slice []T, target T) []T {
 	return slice
 }
 
-// Makes sure duplicate items are removed in the final slice.
+// uniqueSorted makes sure duplicate items are removed in the final slice.
 func uniqueSorted(items []string) []string {
 	cloned := slices.Clone(items)
 	slices.Sort(cloned)
@@ -321,7 +332,7 @@ func uniqueSorted(items []string) []string {
 }
 
 func main() {
-	if err := fang.Execute(context.Background(), root); err != nil {
+	if err := fang.Execute(context.Background(), root, fang.WithVersion(version)); err != nil {
 		os.Exit(1)
 	}
 }
