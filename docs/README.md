@@ -10,12 +10,14 @@ Below is a list of incorporated rulebooks (more may be added as they become avai
 
 ## Usage
 
-Below are details on the program's basic usage.
-
 Create a new character using the following command. 
 
 ```
-./tasha create <CHARACTER_NAME>
+# basic format to create a new character
+tasha create <CHARACTER_NAME>
+
+# example creating the most notorious halfing outlaw... EVARRR!
+tasha create Tyson Hammerfoot
 ```
 
-Once the function has been complete, the user will be prompted to save the character. Note that your saved character's will be saved under the <CHARACTER_NAME> in all lower case values with .json file extension appended to the end. Spaces will be replaced with "_".
+This command prompts the user to select the typical aspects of a typical D&D character: species, gender, class, ability scores, etc. The final result will be compiled, and the user will be given the option to export the data to a JSON file. Note that your saved characters will be saved under <CHARACTER_NAME> in all lowercase, with the .json file extension appended. Spaces will be replaced with "_".
