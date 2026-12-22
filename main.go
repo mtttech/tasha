@@ -96,6 +96,9 @@ var (
 			pc.Skills = assigned.Skills
 			pc.Feats = d20.GetFeatByBackground(pc.Background)
 
+			// Testing run for assign ASI
+			AssignASI(pc.Features, pc.AbilityScores)
+
 			if ConfirmationMenu("Export this character") {
 				exportCharacter(pc)
 			}
@@ -158,7 +161,7 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 
 // AssignASI assigns "Ability Score Improvement" upgrades.
 func AssignASI(features []string, scores map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
-	for i := 1; i < d20.GetAllottedFeats(features); i++ {
+	for i := 0; i < d20.GetAllottedFeats(features); i++ {
 		selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
 		switch selection {
 		case "Add Feat":
