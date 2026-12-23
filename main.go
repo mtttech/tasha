@@ -95,8 +95,8 @@ var (
 			pc.Weapons = assigned.Weapons
 			pc.Skills = assigned.Skills
 
-			// Testing run for assign ASI
-			pc.Feats = append(d20.GetFeatByBackground(pc.Background), AssignASI(pc.Feats, pc.Features, pc.AbilityScores, pc.Level)...)
+			pc.Feats = d20.GetFeatByBackground(pc.Background)
+			pc.Feats = append(pc.Feats, AssignASI(pc.Feats, pc.Features, pc.AbilityScores, pc.Level)...)
 
 			if ConfirmationMenu("Export this character") {
 				exportCharacter(pc)
@@ -143,10 +143,13 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 
 	if bonusArray == "2/1" {
 		for bonus := 2; bonus >= 1; bonus-- {
+			if len(bgAbilities) == 0 {
+				break
+			}
 			ability := Select(fmt.Sprintf("Choose your bonus ability +%d", bonus), bgAbilities)
 			bgAbilities = removeFirst(bgAbilities, ability)
 			abilities.UpdateAbilityScore(scoreMap, ability, scoreMap[ability].Score+bonus)
-			pterm.Success.Printf("A +%s bonus was applied to your %s.\n", pterm.Accent(bonus), pterm.Accent(ability))
+			pterm.Success.Printf("A +%v bonus was applied to your %s.\n", pterm.Accent(bonus), pterm.Accent(ability))
 		}
 	} else {
 		for _, ability := range bgAbilities {
@@ -159,22 +162,29 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 }
 
 // AssignASI assigns "Ability Score Improvement" upgrades.
-func AssignASI(feats []string, features []string, scores map[string]abilities.AbilityScore, level int) []string {
-	var feat_selections []string
-	featOptions := d20.GetD20Feats(level, scores, feats, features)
+func AssignASI(knownFeats []string, features []string, scores map[string]abilities.AbilityScore, level int) []string {
+	var selectedFeats []string
+	currentFeats := slices.Clone(knownFeats)
+
 	for range d20.GetAllottedFeats(features) {
-		improvement_selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
-		switch improvement_selection {
+		featOptions := d20.GetD20Feats(level, scores, currentFeats, features)
+		choices := []string{"Add Feat", "Upgrade Ability"}
+		if len(featOptions) == 0 {
+			choices = []string{"Upgrade Ability"}
+		}
+
+		switch Select("Choose your bonus", choices) {
 		case "Add Feat":
-			feat_selection := Select("Select a feat", featOptions)
-			featOptions = removeFirst(featOptions, feat_selection)
-			feat_selections = append(feat_selections, feat_selection)
-			pterm.Success.Printf("You selected the %s feat.", pterm.Accent(feat_selection))
+			feat := Select("Select a feat", featOptions)
+			selectedFeats = append(selectedFeats, feat)
+			currentFeats = append(currentFeats, feat)
+			pterm.Success.Printf("You selected the %s feat.\n", pterm.Accent(feat))
 		case "Upgrade Ability":
 			applyASIBonus(scores)
 		}
 	}
-	return feat_selections
+
+	return selectedFeats
 }
 
 // applyASIBonus applies ability score upgrades for Ability Score Improvement.
@@ -222,7 +232,9 @@ func AssignCharacterClass(background string, scores map[string]abilities.Ability
 
 		var subclass string
 		if level >= 3 {
-			subclass = Select("What is your subclass", d20.GetSubclassesByClass(chosenClass))
+			if subclasses := d20.GetSubclassesByClass(chosenClass); len(subclasses) > 0 {
+				subclass = Select("What is your subclass", subclasses)
+			}
 		}
 
 		result.Classes[chosenClass] = d20.Class{
@@ -254,15 +266,13 @@ func AssignCharacterClass(background string, scores map[string]abilities.Ability
 func AssignClassSkills(class string, knownSkills []string, isPrimary bool) []string {
 	assigned := slices.Clone(knownSkills)
 	available := slices.DeleteFunc(d20.GetSkillsByClass(class), func(skill string) bool {
-		if slices.Contains(knownSkills, skill) {
-			// DEBUG: Making sure known skills were being omitted.
-			//pterm.Success.Printf("The skill %s was omitted.\n", pterm.Accent(skill))
-			return true
-		}
-		return false
+		return slices.Contains(knownSkills, skill)
 	})
 
 	for range d20.GetSkillPointsByClass(class, isPrimary) {
+		if len(available) == 0 {
+			break
+		}
 		skill := Select("Choose a class skill", available)
 		assigned = append(assigned, skill)
 		available = removeFirst(available, skill)
@@ -283,6 +293,9 @@ func AssignToolProficiencies(class string, tools []string, isPrimary bool) []str
 		available := slices.Clone(tools)
 		var chosen []string
 		for range picks {
+			if len(available) == 0 {
+				break
+			}
 			prof := Select("Choose a bonus Musical Instrument", available)
 			chosen = append(chosen, prof)
 			if picks == 3 {
@@ -292,7 +305,7 @@ func AssignToolProficiencies(class string, tools []string, isPrimary bool) []str
 		tools = chosen
 
 	case "Monk":
-		if isPrimary {
+		if isPrimary && len(tools) > 0 {
 			prof := Select("Choose a bonus Artisan Tool or Musical Instrument", tools)
 			tools = []string{prof}
 		}
@@ -313,7 +326,8 @@ func Select(prompt string, options []string) string {
 		return ""
 	}
 
-	result, err := pterm.NewSelect(prompt, options).WithDefault(options[0]).Show()
+	result, err := pterm.NewSelect(prompt, options).
+		WithDefault(options[0]).Show()
 	if err != nil {
 		pterm.Error.Println(err)
 		os.Exit(1)
@@ -322,7 +336,7 @@ func Select(prompt string, options []string) string {
 	return result
 }
 
-// removeFirst removes the first instance of the target.
+// removeFirst removes the first instance of target.
 func removeFirst[T comparable](slice []T, target T) []T {
 	if idx := slices.Index(slice, target); idx != -1 {
 		return slices.Delete(slices.Clone(slice), idx, idx+1)
@@ -330,7 +344,7 @@ func removeFirst[T comparable](slice []T, target T) []T {
 	return slice
 }
 
-// uniqueSorted makes sure duplicate items are removed in the final slice.
+// uniqueSorted sorts items and removes duplicates.
 func uniqueSorted(items []string) []string {
 	cloned := slices.Clone(items)
 	slices.Sort(cloned)
