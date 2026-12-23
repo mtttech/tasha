@@ -174,7 +174,7 @@ func AssignASI(feats []string, features []string, scores map[string]abilities.Ab
 			applyASIBonus(scores)
 		}
 	}
-	return feats
+	return feat_selections
 }
 
 // applyASIBonus applies ability score upgrades for Ability Score Improvement.
