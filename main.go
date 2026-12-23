@@ -94,10 +94,9 @@ var (
 			pc.Tools = assigned.Tools
 			pc.Weapons = assigned.Weapons
 			pc.Skills = assigned.Skills
-			pc.Feats = d20.GetFeatByBackground(pc.Background)
 
 			// Testing run for assign ASI
-			AssignASI(pc.Features, pc.AbilityScores)
+			pc.Feats = append(d20.GetFeatByBackground(pc.Background), AssignASI(pc.Feats, pc.Features, pc.AbilityScores)...)
 
 			if ConfirmationMenu("Export this character") {
 				exportCharacter(pc)
@@ -160,18 +159,18 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 }
 
 // AssignASI assigns "Ability Score Improvement" upgrades.
-func AssignASI(features []string, scores map[string]abilities.AbilityScore) map[string]abilities.AbilityScore {
-	for i := 0; i < d20.GetAllottedFeats(features); i++ {
-		selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
-		switch selection {
+func AssignASI(feats []string, features []string, scores map[string]abilities.AbilityScore) []string {
+	numberOfFeats := d20.GetAllottedFeats(features)
+	for range numberOfFeats {
+		improvement_selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
+		switch improvement_selection {
 		case "Add Feat":
 			pterm.Success.Println("Add additional feat.")
 		case "Upgrade Ability":
-			pterm.Success.Println("Upgrade ability score.")
 			applyASIBonus(scores)
 		}
 	}
-	return scores
+	return feats
 }
 
 // applyASIBonus applies ability score upgrades for Ability Score Improvement.
