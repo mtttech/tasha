@@ -4,119 +4,96 @@ Copyright © 2025 Marcus Taylor <mtaylor3121@gmail.com>
 package d20
 
 import (
-	"maps"
 	"slices"
 
 	"tasha/abilities"
 )
+
+const asiFeatName = "Ability Score Improvement"
 
 type AbilityScoreRequirements struct {
 	Ability string
 	Score   int
 }
 
-/*
-Returns true if the class feature f is found in the slice of class features k.
-*/
-func has_feature(f string, k []string) bool {
-	for _, feature := range d20Feats[f].Features {
-		if slices.Contains(k, feature) {
+// GetAbilityScoreRequirementsByFeat returns a map of prerequisite ability scores for feat.
+func GetAbilityScoreRequirementsByFeat(feat string) map[string]int {
+	reqList := d20Feats[feat].Ability
+	requirements := make(map[string]int, len(reqList))
+	for _, req := range reqList {
+		requirements[req.Ability] = req.Score
+	}
+	return requirements
+}
+
+// GetAllottedFeats returns the number of feat/ASI slots granted by classFeatures.
+func GetAllottedFeats(classFeatures []string) int {
+	count := 0
+	for _, feature := range classFeatures {
+		if feature == asiFeatName {
+			count++
+		}
+	}
+	return count
+}
+
+// GetD20Feats returns a sorted slice of feats available at level for the given
+// abilityScores, knownFeats, and classFeatures.
+func GetD20Feats(
+	level int,
+	abilityScores map[string]abilities.AbilityScore,
+	knownFeats []string,
+	classFeatures []string,
+) []string {
+	var eligible []string
+
+	for featName, featData := range d20Feats {
+		if level < featData.Level {
+			continue
+		}
+		if featName != asiFeatName && slices.Contains(knownFeats, featName) {
+			continue
+		}
+		if !hasRequiredFeature(featData.Features, classFeatures) {
+			continue
+		}
+		if !meetsAbilityRequirements(featData.Ability, abilityScores) {
+			continue
+		}
+		eligible = append(eligible, featName)
+	}
+
+	slices.Sort(eligible)
+	return eligible
+}
+
+// hasRequiredFeature returns true if no prerequisites are listed or at least one
+// prerequisite feature is present in classFeatures.
+func hasRequiredFeature(requiredFeatures, classFeatures []string) bool {
+	if len(requiredFeatures) == 0 {
+		return true
+	}
+	for _, feature := range requiredFeatures {
+		if slices.Contains(classFeatures, feature) {
 			return true
 		}
 	}
 	return false
 }
 
-/*
-Returns a map of ability requirements by feat f.
-*/
-func GetAbilityScoreRequirementsByFeat(f string) map[string]int {
-	requirements := make(map[string]int)
-	required_abilities := d20Feats[f].Ability
-	if len(required_abilities) > 0 {
-		for _, values := range required_abilities {
-			requirements[values.Ability] = values.Score
+// meetsAbilityRequirements returns true if no ability prerequisites exist or the
+// character meets at least one listed ability score threshold (5.5e "OR" prerequisite rule).
+func meetsAbilityRequirements(
+	requirements []AbilityScoreRequirements,
+	scores map[string]abilities.AbilityScore,
+) bool {
+	if len(requirements) == 0 {
+		return true
+	}
+	for _, req := range requirements {
+		if scores[req.Ability].Score >= req.Score {
+			return true
 		}
 	}
-	return requirements
-}
-
-/*
-Calculates the number of allotted feats by specified class features f.
-*/
-func GetAllottedFeats(f []string) int {
-	numberOfFeats := 0
-	for _, feature := range f {
-		if feature == "Ability Score Improvement" {
-			numberOfFeats += 1
-		}
-	}
-	return numberOfFeats
-}
-
-/*
-Returns a slice of feats by level l, checking ability scores s, feats f and class features c requirements.
-*/
-func GetD20Feats(l int, s map[string]abilities.AbilityScore, f []string, c []string) []string {
-	feats := []string{}
-	for _, feat := range slices.Collect(maps.Keys(d20Feats)) {
-		/*
-			 Ignore if:
-			 	The feat is NOT 'Ability Score Improvement'
-			 		AND
-				The character already know this feat
-		*/
-		if feat != "Ability Score Improvement" && slices.Contains(f, feat) {
-			continue
-		}
-		// Check ability score requirements
-		score := GetAbilityScoreRequirementsByFeat(feat)
-		if len(score) != 0 {
-			switch feat {
-			// Strength or Dexterity requirement fails
-			case "Athlete", "Charger", "Dual Wielder", "Grappler", "Polearm Master", "Sentinel":
-				if s["Dexterity"].Score < score["Dexterity"] && s["Strength"].Score < score["Strength"] {
-					continue
-				}
-			// Wisdom or Charisma requirement fails
-			case "Inspiring Leader":
-				if s["Charisma"].Score < score["Charisma"] && s["Wisdom"].Score < score["Wisdom"] {
-					continue
-				}
-			// Intelligence or Wisdom requirement fails
-			case "Observant":
-				if s["Intelligence"].Score < score["Intelligence"] && s["Wisdom"].Score < score["Wisdom"] {
-					continue
-				}
-			// Intelligence, Wisdom, or Charisma requirement fails
-			case "Ritual Caster":
-				if s["Charisma"].Score < score["Charisma"] && s["Intelligence"].Score < score["Intelligence"] && s["Wisdom"].Score < score["Wisdom"] {
-					continue
-				}
-			// Dexterity or Constitution requirement fails
-			case "Speedy":
-				if s["Constitution"].Score < score["Constitution"] && s["Dexterity"].Score < score["Dexterity"] {
-					continue
-				}
-			// Miscellaneous ability requirement that fails
-			default:
-				for _, ability := range slices.Collect(maps.Keys(score)) {
-					if s[ability].Score < score[ability] {
-						continue
-					}
-				}
-			}
-		}
-		// Check features requirements
-		if !has_feature(feat, c) {
-			continue
-		}
-		// Check character level requirements
-		if l < d20Feats[feat].Level {
-			continue
-		}
-		feats = append(feats, feat)
-	}
-	slices.Sort(feats)
-	return feats
+	return false
 }
