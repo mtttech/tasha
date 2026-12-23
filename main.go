@@ -96,7 +96,7 @@ var (
 			pc.Skills = assigned.Skills
 
 			// Testing run for assign ASI
-			pc.Feats = append(d20.GetFeatByBackground(pc.Background), AssignASI(pc.Feats, pc.Features, pc.AbilityScores)...)
+			pc.Feats = append(d20.GetFeatByBackground(pc.Background), AssignASI(pc.Feats, pc.Features, pc.AbilityScores, pc.Level)...)
 
 			if ConfirmationMenu("Export this character") {
 				exportCharacter(pc)
@@ -159,13 +159,17 @@ func AssignAbilityScores(background string) map[string]abilities.AbilityScore {
 }
 
 // AssignASI assigns "Ability Score Improvement" upgrades.
-func AssignASI(feats []string, features []string, scores map[string]abilities.AbilityScore) []string {
-	numberOfFeats := d20.GetAllottedFeats(features)
-	for range numberOfFeats {
+func AssignASI(feats []string, features []string, scores map[string]abilities.AbilityScore, level int) []string {
+	var feat_selections []string
+	featOptions := d20.GetD20Feats(level, scores, feats, features)
+	for range d20.GetAllottedFeats(features) {
 		improvement_selection := Select("Choose your bonus", []string{"Add Feat", "Upgrade Ability"})
 		switch improvement_selection {
 		case "Add Feat":
-			pterm.Success.Println("Add additional feat.")
+			feat_selection := Select("Select a feat", featOptions)
+			featOptions = removeFirst(featOptions, feat_selection)
+			feat_selections = append(feat_selections, feat_selection)
+			pterm.Success.Printf("You selected the %s feat.", pterm.Accent(feat_selection))
 		case "Upgrade Ability":
 			applyASIBonus(scores)
 		}
