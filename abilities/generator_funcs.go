@@ -4,97 +4,72 @@ Copyright © 2025 Marcus Taylor <mtaylor3121@gmail.com>
 package abilities
 
 import (
-	"math/rand"
+	"cmp"
+	"math/rand/v2"
 	"slices"
 	"strconv"
 )
 
 type AbilityScore struct {
-	Score    int
-	Modifier int
+	Score    int `json:"score"`
+	Modifier int `json:"modifier"`
 }
 
-/*
-Drops the lowest value, then adds the remaining three values.
-*/
-func add_three() int {
-	isSmallestIntFound := false
-	rollFourResults := roll_four()
-	smallestInt := slices.Min(rollFourResults)
-	totalValue := 0
-	for _, n := range rollFourResults {
-		if n == smallestInt && !isSmallestIntFound {
-			isSmallestIntFound = true
-			continue
-		}
-		totalValue += n
+// roll4d6DropLowest rolls four d6s, drops the lowest die, and returns the sum of the highest three.
+func roll4d6DropLowest() int {
+	rolls := [4]int{
+		rand.IntN(6) + 1,
+		rand.IntN(6) + 1,
+		rand.IntN(6) + 1,
+		rand.IntN(6) + 1,
 	}
-	return totalValue
+	slices.Sort(rolls[:])
+	return rolls[1] + rolls[2] + rolls[3]
 }
 
-/*
-Returns four numbers between 1 and 6.
-*/
-func roll_four() []int {
-	var rolledValues []int
-	for i := 1; i < 5; i++ {
-		rolledValues = append(rolledValues, rand.Intn(6)+1)
+// rollAbilitySet generates six 4d6-drop-lowest scores.
+func rollAbilitySet() []int {
+	scores := make([]int, 6)
+	for i := range scores {
+		scores[i] = roll4d6DropLowest()
 	}
-	return rolledValues
+	return scores
 }
 
-/*
-Returns six results of add_three().
-*/
-func roll_six() []int {
-	var rolledValues []int
-	for i := 1; i < 7; i++ {
-		rolledValues = append(rolledValues, add_three())
+// CalculateModifier returns the D&D ability modifier for score, rounding down for scores below 10.
+func CalculateModifier(score int) int {
+	if score < 10 {
+		return (score - 11) / 2
 	}
-	return rolledValues
+	return (score - 10) / 2
 }
 
-/*
-Calculates the modifier of s.
-
-Formula: (score - 10) / 2
-*/
-func CalculateModifier(s int) int {
-	return (s - 10) / 2
-}
-
-/*
-Generates six random ability scores.
-
-Will automatically reroll the results if one or both of the following is true:
-
- 1. If the smallest attribute < 8
- 2. If the largest attribute < 15
-*/
+// GenerateScores generates six random ability scores sorted from highest to lowest,
+// rerolling until the lowest score is at least 8 and the highest score is at least 15.
 func GenerateScores() []string {
-	var generatedScores []int
+	var scores []int
 	for {
-		generatedScores = roll_six()
-		if slices.Min(generatedScores) >= 8 && slices.Max(generatedScores) >= 15 {
+		scores = rollAbilitySet()
+		if slices.Min(scores) >= 8 && slices.Max(scores) >= 15 {
 			break
 		}
 	}
-	slices.Sort(generatedScores)
-	slices.Reverse(generatedScores)
-	// Convert results for select menu
-	var finalScores []string
-	for _, score := range generatedScores {
-		finalScores = append(finalScores, strconv.Itoa(score))
+
+	slices.SortFunc(scores, func(a, b int) int {
+		return cmp.Compare(b, a)
+	})
+
+	formatted := make([]string, len(scores))
+	for i, score := range scores {
+		formatted[i] = strconv.Itoa(score)
 	}
-	return finalScores
+	return formatted
 }
 
-/*
-Updates the ability scores map m by key k with the value v.
-*/
-func UpdateAbilityScore(m map[string]AbilityScore, k string, v int) {
-	m[k] = AbilityScore{
-		Score:    v,
-		Modifier: CalculateModifier(v),
+// UpdateAbilityScore sets key in scores to value along with its calculated modifier.
+func UpdateAbilityScore(scores map[string]AbilityScore, key string, value int) {
+	scores[key] = AbilityScore{
+		Score:    value,
+		Modifier: CalculateModifier(value),
 	}
 }
